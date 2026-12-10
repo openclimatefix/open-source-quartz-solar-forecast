@@ -141,11 +141,13 @@ def run_forecast(
                     by default "gb" is used. "multi_nwp" combines ICON, ECMWF and GFS itself,
                     so it ignores nwp_source
     :param ts: the timestamp of the site. If None, defaults to the current
-        timestamp rounded down to 15 minutes.
+        timestamp rounded down to 15 minutes. A naive timestamp is treated as UTC.
+        A timezone-aware timestamp is supported, and the forecast is then returned
+        in the same timezone.
     :param nwp_source: the nwp data source. Either "gfs", "icon", "ukmo",
         or "ecmwf". Defaults to "icon" (only relevant if model=="gb")
     :param live_generation: a dataframe containing live generation data for the site.
-        This should have the columns "power_kw" and "timestamp"
+        This should have the columns "power_kw" and "timestamp", with naive UTC timestamps
     :return: The PV forecast of the site for time (ts) for 48 hours
     """
 
@@ -154,8 +156,16 @@ def run_forecast(
         f"at time {ts} with model {model} and nwp source {nwp_source}"
     )
 
+    # the models work with naive UTC timestamps
+    tz = None
+    if ts is not None:
+        ts_pd = pd.Timestamp(ts)
+        if ts_pd.tzinfo is not None:
+            tz = ts_pd.tzinfo
+            ts = ts_pd.tz_convert("UTC").tz_localize(None).to_pydatetime()
+
     if model == "gb":
-        return predict_ocf(site, None, ts, nwp_source, live_generation)
+        predictions = predict_ocf(site, None, ts, nwp_source, live_generation)
 
     elif model == "xgb":
         if live_generation is not None:
@@ -163,7 +173,7 @@ def run_forecast(
                 "Live generation data is currently not supported with the xgb model. "
                 "Ignoring live_generation input."
             )
-        return predict_tryolabs(site, ts)
+        predictions = predict_tryolabs(site, ts)
 
     elif model == "multi_nwp":
         if live_generation is not None:
@@ -173,7 +183,12 @@ def run_forecast(
             )
         if ts is None:
             ts = pd.Timestamp.now().round("15min")
-        return forecast_v3(site, pd.Timestamp(ts))
+        predictions = forecast_v3(site, pd.Timestamp(ts))
 
     else:
         raise ValueError(f"Unsupported model: {model}. Choose between 'xgb', 'gb' and 'multi_nwp'")
+
+    if tz is not None:
+        predictions.index = predictions.index.tz_localize("UTC").tz_convert(tz)
+
+    return predictions
