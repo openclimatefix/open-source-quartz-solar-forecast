@@ -12,7 +12,7 @@ UTC_START = datetime(2026, 6, 1, 12, 0)
 
 @pytest.fixture
 def received(monkeypatch):
-    """Replace both predictors with fakes that record ts and return a naive UTC forecast."""
+    """Replace the predictors with fakes that record ts and return a naive UTC forecast."""
     calls = []
 
     def fake_predict(ts):
@@ -22,10 +22,11 @@ def received(monkeypatch):
 
     monkeypatch.setattr(forecast, "predict_ocf", lambda site, model, ts, *rest: fake_predict(ts))
     monkeypatch.setattr(forecast, "predict_tryolabs", lambda site, ts: fake_predict(ts))
+    monkeypatch.setattr(forecast, "forecast_v3", lambda site, ts: fake_predict(ts))
     return calls
 
 
-@pytest.mark.parametrize("model", ["gb", "xgb"])
+@pytest.mark.parametrize("model", ["gb", "xgb", "multi_nwp"])
 def test_aware_ts_is_passed_as_naive_utc_and_output_is_aware(received, model):
     tz = timezone(timedelta(hours=-7))
     ts = datetime(2026, 6, 1, 5, 0, tzinfo=tz)
