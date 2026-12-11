@@ -10,7 +10,7 @@ import pytest
 
 from quartz_solar_forecast.data import format_nwp_data
 from quartz_solar_forecast.forecast import run_forecast
-from quartz_solar_forecast.pydantic_models import PVSite
+from quartz_solar_forecast.pydantic_models import PVSite, PVSiteWithInverter
 
 LAT, LON = 51.5, -0.1
 
@@ -63,9 +63,17 @@ def offline_nwp(monkeypatch):
     monkeypatch.setattr("quartz_solar_forecast.forecast.get_nwp", synthetic_nwp)
 
 
-def forecast(capacity, ts, live=None, **site_kwargs):
-    site = PVSite(latitude=LAT, longitude=LON, capacity_kwp=capacity, **site_kwargs)
+def forecast(capacity, ts, live=None, site_class=PVSite, **site_kwargs):
+    site = site_class(latitude=LAT, longitude=LON, capacity_kwp=capacity, **site_kwargs)
     return run_forecast(site=site, ts=ts, live_generation=live)["power_kw"]
+
+
+def stub_inverter(monkeypatch, history):
+    class StubInverter:
+        def get_data(self, ts):
+            return history.copy()
+
+    monkeypatch.setattr(PVSiteWithInverter, "get_inverter", lambda self: StubInverter())
 
 
 def energy(power):
@@ -110,3 +118,23 @@ def test_week_of_clear_sky_history_is_used():
     with_week = forecast(5, ts, week)
     assert energy(with_week) == pytest.approx(53.622799, abs=1e-5)
     assert not np.allclose(with_week, forecast(5, ts))
+
+
+def test_inverter_data_scaled_like_live_generation_argument(monkeypatch):
+    capacity = 8.0
+    ts = pd.Timestamp("2025-06-01 10:00")
+    history = clear_sky_pv_kw(capacity, "2025-05-25 00:00", "2025-06-01 09:45")
+    stub_inverter(monkeypatch, history)
+
+    via_argument = forecast(capacity, ts, history.copy())
+    via_inverter = forecast(capacity, ts, site_class=PVSiteWithInverter, inverter_type="enphase")
+    pd.testing.assert_series_equal(via_inverter, via_argument)
+
+
+def test_live_generation_argument_is_not_modified():
+    capacity = 8.0
+    ts = pd.Timestamp("2025-06-01 10:00")
+    history = clear_sky_pv_kw(capacity, "2025-05-25 00:00", "2025-06-01 09:45")
+    original = history.copy()
+    forecast(capacity, ts, history)
+    pd.testing.assert_frame_equal(history, original)

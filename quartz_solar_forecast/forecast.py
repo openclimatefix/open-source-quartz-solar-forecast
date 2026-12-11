@@ -9,7 +9,7 @@ from quartz_solar_forecast.forecasts import (
     forecast_v1_tilt_orientation,
     forecast_v3,
 )
-from quartz_solar_forecast.pydantic_models import PVSite
+from quartz_solar_forecast.pydantic_models import PVSite, PVSiteWithInverter
 
 log = logging.getLogger(__name__)
 
@@ -40,6 +40,10 @@ def predict_ocf(
     if isinstance(ts, str):
         ts = datetime.fromisoformat(ts)
 
+    # fetch inverter data first, so that it is scaled like the live_generation argument
+    if isinstance(site, PVSiteWithInverter):
+        live_generation = site.get_inverter().get_data(pd.Timestamp(ts))
+
     if site.capacity_kwp > 4:
         log.warning(
             "Your site capacity is greater than 4kWp, "
@@ -50,7 +54,9 @@ def predict_ocf(
         capacity_kwp_original = site.capacity_kwp
         site.capacity_kwp = 4
         if live_generation is not None:
-            live_generation["power_kw"] = live_generation["power_kw"] / capacity_kwp_original * 4
+            live_generation = live_generation.assign(
+                power_kw=live_generation["power_kw"] / capacity_kwp_original * 4
+            )
     else:
         capacity_kwp_original = site.capacity_kwp
 
