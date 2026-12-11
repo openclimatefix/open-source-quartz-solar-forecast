@@ -25,8 +25,10 @@ def metrics(results_df: pd.DataFrame, pv_metadata: pd.DataFrame, include_night: 
     if not include_night:
         results_df = results_df[results_df["generation_power"] > 0.1]
 
-    # merge pv_metadata with results_df
-    results_df = pd.merge(results_df, pv_metadata, on="pv_id")
+    # merge the capacity of each site with results_df. pv_metadata has one row per testset
+    # row, so merging it whole would repeat every result row once per testset row of its site
+    capacity = pv_metadata[["pv_id", "capacity"]].drop_duplicates(subset="pv_id")
+    results_df = pd.merge(results_df, capacity, on="pv_id")
 
     mae = np.round((results_df["forecast_power"] - results_df["generation_power"]).abs().mean(), 4)
     mae_normalized = np.round(
