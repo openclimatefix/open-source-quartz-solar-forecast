@@ -26,8 +26,8 @@ def predict_ocf(
 
     :param site: the PV site
     :param model: the model to use for prediction
-    :param ts: the timestamp of the site. If None, defaults to the current
-        timestamp rounded down to 15 minutes.
+    :param ts: the timestamp of the site, naive timestamps are UTC. If None, defaults to the
+        current UTC timestamp rounded down to 15 minutes.
     :param nwp_source: the nwp data source. Either "gfs", "icon", "ukmo",
         or "ecmwf". Defaults to "icon"
     :param live_generation: a dataframe containing live generation data for the site
@@ -35,7 +35,7 @@ def predict_ocf(
     """
 
     if ts is None:
-        ts = pd.Timestamp.now().round("15min")
+        ts = pd.Timestamp.now(tz="UTC").tz_localize(None).floor("15min")
 
     if isinstance(ts, str):
         ts = datetime.fromisoformat(ts)
@@ -73,8 +73,8 @@ def predict_tryolabs(site: PVSite, ts: datetime | str = None):
     Run the forecast with the xgb model
 
     :param site: the PV site
-    :param ts: the timestamp of the site. If None, defaults to the current
-        timestamp rounded down to 15 minutes.
+    :param ts: the timestamp of the site, naive timestamps are UTC. If None, defaults to the
+        current UTC timestamp rounded down to 15 minutes.
     :return: The PV forecast of the site for time (ts) for 48 hours
     """
 
@@ -83,7 +83,7 @@ def predict_tryolabs(site: PVSite, ts: datetime | str = None):
 
     # set start and end time, if no time is given use current time
     if ts is None:
-        now = pd.Timestamp.now()
+        now = pd.Timestamp.now(tz="UTC").tz_localize(None)
         start_date = now.strftime("%Y-%m-%d")
         start_time = now.round(freq="h")
     else:
@@ -140,8 +140,8 @@ def run_forecast(
     :param model: the model to use for prediction, choose between "gb", "xgb" and "multi_nwp",
                     by default "gb" is used. "multi_nwp" combines ICON, ECMWF and GFS itself,
                     so it ignores nwp_source
-    :param ts: the timestamp of the site. If None, defaults to the current
-        timestamp rounded down to 15 minutes.
+    :param ts: the timestamp of the site, naive timestamps are UTC. If None, defaults to the
+        current UTC timestamp rounded down to 15 minutes.
     :param nwp_source: the nwp data source. Either "gfs", "icon", "ukmo",
         or "ecmwf". Defaults to "icon" (only relevant if model=="gb")
     :param live_generation: a dataframe containing live generation data for the site.
@@ -172,7 +172,7 @@ def run_forecast(
                 "Ignoring live_generation input."
             )
         if ts is None:
-            ts = pd.Timestamp.now().round("15min")
+            ts = pd.Timestamp.now(tz="UTC").tz_localize(None).floor("15min")
         return forecast_v3(site, pd.Timestamp(ts))
 
     else:
