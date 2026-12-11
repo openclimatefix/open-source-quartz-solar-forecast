@@ -37,6 +37,15 @@ def metrics(results_df: pd.DataFrame, pv_metadata: pd.DataFrame, include_night: 
     )
     print(f"MAE: {mae} kw, normalized {100 * mae_normalized} %")
 
+    # reference baseline, uses the observed mean of the evaluated period (not a real forecast)
+    baseline_error = mean_baseline_abs_error(results_df)
+    baseline_mae = np.round(baseline_error.mean(), 4)
+    baseline_mae_normalized = np.round((baseline_error / results_df["capacity"]).mean(), 4)
+    print(
+        "Reference baseline (per-site mean of observed generation, uses test data): "
+        f"MAE: {baseline_mae} kw, normalized {100 * baseline_mae_normalized} %"
+    )
+
     # calculate metrics over the different horizons hours
     # find all unique horizon_hours
     horizon_hours = results_df["horizon_hour"].unique()
@@ -79,3 +88,20 @@ def metrics(results_df: pd.DataFrame, pv_metadata: pd.DataFrame, include_night: 
         )
 
         # TODO add more metrics using ocf_ml_metrics
+
+
+def mean_baseline_abs_error(results_df: pd.DataFrame) -> pd.Series:
+    """
+    Absolute error of a reference baseline that forecasts a constant for each site.
+
+    The constant is the mean generation_power of the site over the rows in results_df.
+    It uses the observed values of the evaluated period, so it is a reference for the
+    model MAE and not a forecast that could be run operationally.
+    Rows with a missing generation_power give a NaN error, as for the model error.
+
+    results_df dataframe with the following columns
+    - pv_id
+    - generation_power
+    """
+    site_mean = results_df.groupby("pv_id")["generation_power"].transform("mean")
+    return (site_mean - results_df["generation_power"]).abs()
