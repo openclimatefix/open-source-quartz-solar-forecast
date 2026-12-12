@@ -81,3 +81,29 @@ def test_incomplete_bins_are_dropped():
 
     assert out["power_kw"].tolist() == [3.0]
     assert out["timestamp"].iloc[0] == pd.Timestamp(NOW.replace(tzinfo=None))
+
+
+def test_failed_day_is_skipped():
+    calls = []
+    good = _day_data({"A": [(0, 2000.0), (5, 1000.0)]})
+
+    async def inverter_day(self, key, secret, **kwargs):
+        calls.append(kwargs["time"])
+        if len(calls) == 1:
+            raise RuntimeError("API down")
+        return await good(self, key, secret, **kwargs)
+
+    out = _fetch([{"sn": "A"}], inverter_day)
+
+    assert len(calls) == 7
+    assert out["power_kw"].tolist() == [2.0, 1.0]
+
+
+def test_all_days_failing_returns_empty_frame():
+    async def inverter_day(self, key, secret, **kwargs):
+        raise RuntimeError("API down")
+
+    out = _fetch([{"sn": "A"}], inverter_day)
+
+    assert out.empty
+    assert list(out.columns) == ["timestamp", "power_kw"]

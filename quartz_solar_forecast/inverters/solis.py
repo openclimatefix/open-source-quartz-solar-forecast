@@ -437,7 +437,6 @@ class SolisData:
                         print(
                             f"Error fetching data for inverter {inverter_sn} on {current_date}: {e}"
                         )
-                        print(f"Received data: {inverter_day_data}")
 
                     # Avoid rate limiting
                     await asyncio.sleep(0.5)  # 2 times/sec limit
