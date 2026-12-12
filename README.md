@@ -28,13 +28,13 @@ The current model uses GFS, ICON, or ECMWF NWPs to predict the solar generation 
 ```python
 from quartz_solar_forecast.forecast import run_forecast
 from quartz_solar_forecast.pydantic_models import PVSite
-from datetime import datetime
 
 # make a pv site object
 site = PVSite(latitude=51.75, longitude=-1.25, capacity_kwp=1.25)
 
-# run model for today, using ICON NWP data
-predictions_df = run_forecast(site=site, ts=datetime.today(), nwp_source="icon")
+# run model for now (UTC, rounded down to 15 minutes), using ICON NWP data
+# pass ts for another time, naive timestamps are read as UTC
+predictions_df = run_forecast(site=site, nwp_source="icon")
 ```
 
 which should result in a time series similar to this one:
@@ -154,7 +154,7 @@ The second option is an XGBoost model and uses the following Numerical Weather P
 - Direct Solar Radiation (W/m2): Direct solar radiation as average of the preceding hour on the horizontal plane and the normal plane (perpendicular to the sun)
 - Diffusive Solar Radiation DHI (W/m2): Diffuse solar radiation as average of the preceding hour
 
-To use this model specify `model="xgb"` in `run_forecast(site=site, model="xgb", ts=datetime.today())`.
+To use this model specify `model="xgb"` in `run_forecast(site=site, model="xgb")`.
 
 **Multi-NWP gradient boosting**
 
@@ -162,7 +162,7 @@ The third option uses three NWP models from [open-meteo](https://open-meteo.com/
 
 It was trained on 49 uk_pv sites (1-4 kWp, April 2024 to March 2025) using day-ahead forecasts from the open-meteo Previous Runs API, i.e. the run issued 24-48 h before each time. Training and backtest code is in `scripts/v3/`.
 
-To use it, set `model="multi_nwp"`: `run_forecast(site=site, model="multi_nwp", ts=datetime.today())`. `nwp_source` is ignored.
+To use it, set `model="multi_nwp"`: `run_forecast(site=site, model="multi_nwp")`. `nwp_source` is ignored.
 
 ## Model Comparisons
 
