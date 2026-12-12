@@ -1,8 +1,13 @@
+import importlib
 import os
+import sys
+from unittest import mock
 
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from api.v1 import api as api_module
 from api.v1.api import app
 
 expected_prediction_key = "power_kw"
@@ -147,3 +152,86 @@ def test_api_wrong_body(client, body_wrong):
     assert response_body == expected_response_on_wrong_types
 
 
+
+
+def _import_api_module(monkeypatch):
+    """Import a fresh copy of api.v1.api and restore the original module afterwards."""
+    monkeypatch.delitem(sys.modules, "api.v1.api")
+    monkeypatch.setattr(sys.modules["api.v1"], "api", api_module)
+    return importlib.import_module("api.v1.api")
+
+
+def test_apitally_is_not_initialised_without_client_id(monkeypatch):
+    monkeypatch.delenv("APITALLY_CLIENT_ID", raising=False)
+    with mock.patch("apitally.fastapi.init") as init:
+        _import_api_module(monkeypatch)
+    init.assert_not_called()
+
+
+def test_apitally_init_options(monkeypatch):
+    monkeypatch.setenv("APITALLY_CLIENT_ID", "apt_" + "a" * 24)
+    monkeypatch.setenv("APITALLY_ENVIRONMENT", "test_env")
+    with mock.patch("apitally.fastapi.init") as init:
+        module = _import_api_module(monkeypatch)
+    init.assert_called_once_with(
+        module.app,
+        write_token="apt_" + "a" * 24,
+        env="test_env",
+        capture_request_headers=True,
+        capture_request_body=True,
+        capture_response_body=True,
+        capture_logs=True,
+    )
+
+
+@pytest.mark.parametrize(
+    "timestamp, expected",
+    [
+        ("2025-06-01T12:00:00+02:00", "2025-06-01 10:00:00"),
+        ("2025-06-01T12:00:00Z", "2025-06-01 12:00:00"),
+        ("2025-06-01T12:00:00", "2025-06-01 12:00:00"),
+    ],
+)
+def test_api_timestamp_is_converted_to_utc(client, timestamp, expected):
+    site = {"latitude": 51.5, "longitude": -0.1, "capacity_kwp": 4}
+    seen = {}
+
+    def fake_run_forecast(site, ts=None, **kwargs):
+        seen["ts"] = ts
+        return pd.DataFrame({"power_kw": [0.0]}, index=pd.date_range(ts, periods=1))
+
+    with mock.patch.object(api_module, "run_forecast", fake_run_forecast):
+        response = client.post("/forecast/", json={"site": site, "timestamp": timestamp})
+
+    assert response.status_code == 200
+    assert seen["ts"] == pd.Timestamp(expected)
+    assert seen["ts"].tzinfo is None
+    assert pd.Timestamp(response.json()["timestamp"]) == pd.Timestamp(expected)
+
+
+def test_api_live_generation_mixed_offsets_are_converted_to_utc(client):
+    site = {"latitude": 51.5, "longitude": -0.1, "capacity_kwp": 4}
+    live_generation = [
+        {"timestamp": "2025-10-26T01:45:00+02:00", "generation": 1.0},
+        {"timestamp": "2025-10-26T02:00:00+01:00", "generation": 2.0},
+    ]
+    seen = {}
+
+    def fake_run_forecast(site, ts=None, live_generation=None, **kwargs):
+        seen["live_generation"] = live_generation
+        return pd.DataFrame({"power_kw": [0.0]}, index=pd.date_range(ts, periods=1))
+
+    with mock.patch.object(api_module, "run_forecast", fake_run_forecast):
+        response = client.post(
+            "/forecast/",
+            json={
+                "site": site,
+                "timestamp": "2025-10-26T02:15:00+01:00",
+                "live_generation": live_generation,
+            },
+        )
+
+    assert response.status_code == 200
+    timestamps = seen["live_generation"]["timestamp"]
+    assert list(timestamps) == [pd.Timestamp("2025-10-25 23:45"), pd.Timestamp("2025-10-26 01:00")]
+    assert timestamps.dt.tz is None

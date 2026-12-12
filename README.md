@@ -91,12 +91,13 @@ If you would like to disable this logging, you can do so by setting the environm
 
 ### API Monitoring (APITally)
 
-The FastAPI application supports optional monitoring via APITally.
+The FastAPI application supports optional monitoring via APITally (SDK 1.x).
+The variable `APITALLY_CLIENT_ID` holds an Apitally write token (`apt_...`), which replaces the client ID of SDK 0.x.
 
 To enable API request monitoring, set the following environment variables before starting the API:
 
 ```bash
-export APITALLY_CLIENT_ID=your_client_id
+export APITALLY_CLIENT_ID=your_apitally_write_token
 export APITALLY_ENVIRONMENT=open_quartz_local
 ```
 

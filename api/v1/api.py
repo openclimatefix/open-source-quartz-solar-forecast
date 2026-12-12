@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from importlib.metadata import version
 
 import pandas as pd
-from apitally.fastapi import ApitallyMiddleware
+from apitally.fastapi import init as apitally_init
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -99,14 +99,13 @@ app = FastAPI(description=description, version=__version__, title="Open Quartz S
 client_id = os.getenv("APITALLY_CLIENT_ID")
 
 if client_id:
-    app.add_middleware(
-        ApitallyMiddleware,
-        client_id=client_id,
-        environment=os.getenv("APITALLY_ENVIRONMENT", "open_quartz_local"),
-        enable_request_logging=True,
-        log_request_headers=True,
-        log_request_body=True,
-        log_response_body=True,
+    apitally_init(
+        app,
+        write_token=client_id,
+        env=os.getenv("APITALLY_ENVIRONMENT", "open_quartz_local"),
+        capture_request_headers=True,
+        capture_request_body=True,
+        capture_response_body=True,
         capture_logs=True,
     )
 # CORS middleware setup
@@ -177,17 +176,18 @@ def forecast(forecast_request: ForecastRequest) -> ForecastResponse:
 
     live_generation = forecast_request.live_generation
 
-    timestamp = pd.Timestamp(ts).tz_localize(None)
+    timestamp = pd.Timestamp(ts)
+    if timestamp.tzinfo is not None:
+        timestamp = timestamp.tz_convert("UTC").tz_localize(None)
     formatted_timestamp = timestamp.strftime("%Y-%m-%d %H:%M:%S")
 
     # convert live generation to dataframe
     if live_generation is not None and len(live_generation) > 0:
         live_generation_df = pd.DataFrame([g.model_dump() for g in live_generation])
-        live_generation_df["timestamp"] = pd.to_datetime(live_generation_df["timestamp"])
-        # if timezone, set to UTC and drop it
-        if live_generation_df["timestamp"].dt.tz is not None:
-            live_generation_df["timestamp"] = live_generation_df["timestamp"].dt.tz_convert("UTC")
-            live_generation_df["timestamp"] = live_generation_df["timestamp"].dt.tz_localize(None)
+        # convert to UTC (naive timestamps are UTC, mixed offsets are allowed) and drop the zone
+        live_generation_df["timestamp"] = pd.to_datetime(
+            live_generation_df["timestamp"], utc=True
+        ).dt.tz_localize(None)
 
         # make sure timestamps are ordered from earliest to latest
         live_generation_df = live_generation_df.sort_values(by="timestamp")
