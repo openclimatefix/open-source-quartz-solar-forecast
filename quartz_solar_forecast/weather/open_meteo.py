@@ -6,6 +6,21 @@ import requests
 import requests_cache
 from retry_requests import retry
 
+# Forecast responses expire after one hour. The Open-Meteo model metadata lists update
+# intervals of 3600 s (UKMO UK 2 km) to 21600 s (GFS, ECMWF IFS 0.25, UKMO global).
+FORECAST_CACHE_EXPIRE_AFTER = 3600
+# Archive responses never change for a past date, so they are cached without expiry.
+ARCHIVE_URL_PATTERN = "archive-api.open-meteo.com"
+
+
+def get_cached_session() -> requests_cache.CachedSession:
+    """Return the Open-Meteo session: forecast URLs expire, archive URLs do not."""
+    return requests_cache.CachedSession(
+        ".cache",
+        expire_after=FORECAST_CACHE_EXPIRE_AFTER,
+        urls_expire_after={ARCHIVE_URL_PATTERN: requests_cache.NEVER_EXPIRE},
+    )
+
 
 class WeatherService:
     def __init__(self):
@@ -158,7 +173,7 @@ class WeatherService:
         ]
         url = self._build_url(latitude, longitude, start_date, end_date, variables)
 
-        cache_session = requests_cache.CachedSession(".cache", expire_after=-1)
+        cache_session = get_cached_session()
         retry_session = retry(cache_session, retries=5, backoff_factor=0.2)
         try:
             openmeteo = openmeteo_requests.Client(session=retry_session)

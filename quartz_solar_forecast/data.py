@@ -6,11 +6,11 @@ from datetime import datetime
 import numpy as np
 import openmeteo_requests
 import pandas as pd
-import requests_cache
 import xarray as xr
 from retry_requests import retry
 
 from quartz_solar_forecast.pydantic_models import PVSite, PVSiteWithInverter
+from quartz_solar_forecast.weather.open_meteo import get_cached_session
 
 ssl._create_default_https_context = ssl._create_unverified_context
 
@@ -27,7 +27,7 @@ def get_nwp(site: PVSite, ts: datetime, nwp_source: str = "icon") -> xr.Dataset:
     now = datetime.now()
 
     # Setup the Open-Meteo API client with cache and retry on error
-    cache_session = requests_cache.CachedSession(".cache", expire_after=-1)
+    cache_session = get_cached_session()
     retry_session = retry(cache_session, retries=5, backoff_factor=0.2)
     openmeteo = openmeteo_requests.Client(session=retry_session)
 
