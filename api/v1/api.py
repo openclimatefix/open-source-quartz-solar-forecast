@@ -44,11 +44,11 @@ For more information, please contact: quartz.support@openclimatefix.org
 ```bash
 curl -X POST "https://open.quartz.solar/forecast/" -H "Content-Type: application/json" -d '{
 "site": {
-    "latitude": "37.7749",
-    "longitude": "-122.4194",
-    "capacity_kwp": "5.0",
-    "tilt": "30",
-    "orientation": "180",
+    "latitude": 37.7749,
+    "longitude": -122.4194,
+    "capacity_kwp": 5.0,
+    "tilt": 30,
+    "orientation": 180
   },
   "timestamp": "2023-08-14T10:00:00Z",
   "live_generation": [
@@ -72,10 +72,16 @@ Please use UTC timestamps throughout
 {
   "timestamp": "2023-08-14 10:00:00",
   "predictions": {
-    "power_kw": [values],
+    "power_kw": {
+      "2023-08-14T10:00:00": 3.1,
+      "2023-08-14T10:15:00": 3.3
+    }
   }
 }
 ```
+
+`power_kw` maps each forecast timestamp (UTC) to the expected generation in kW.
+
 ## Want to learn more
 
 We've presented Quartz Solar Forecast at two open source conferences:
