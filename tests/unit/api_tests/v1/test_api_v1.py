@@ -1,4 +1,7 @@
+import importlib
 import os
+import sys
+from unittest import mock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -147,3 +150,32 @@ def test_api_wrong_body(client, body_wrong):
     assert response_body == expected_response_on_wrong_types
 
 
+
+
+def _import_api_module(monkeypatch):
+    """Import a fresh copy of api.v1.api and restore the original module afterwards."""
+    monkeypatch.delitem(sys.modules, "api.v1.api")
+    return importlib.import_module("api.v1.api")
+
+
+def test_apitally_is_not_initialised_without_client_id(monkeypatch):
+    monkeypatch.delenv("APITALLY_CLIENT_ID", raising=False)
+    with mock.patch("apitally.fastapi.init") as init:
+        _import_api_module(monkeypatch)
+    init.assert_not_called()
+
+
+def test_apitally_init_options(monkeypatch):
+    monkeypatch.setenv("APITALLY_CLIENT_ID", "apt_" + "a" * 24)
+    monkeypatch.setenv("APITALLY_ENVIRONMENT", "test_env")
+    with mock.patch("apitally.fastapi.init") as init:
+        module = _import_api_module(monkeypatch)
+    init.assert_called_once_with(
+        module.app,
+        write_token="apt_" + "a" * 24,
+        env="test_env",
+        capture_request_headers=True,
+        capture_request_body=True,
+        capture_response_body=True,
+        capture_logs=True,
+    )
