@@ -37,7 +37,9 @@ def forecast(forecast_request: ForecastRequest):
     site = forecast_request.site
     ts = forecast_request.timestamp if forecast_request.timestamp else datetime.now(UTC).isoformat()
 
-    timestamp = pd.Timestamp(ts).tz_localize(None)
+    timestamp = pd.Timestamp(ts)
+    if timestamp.tzinfo is not None:
+        timestamp = timestamp.tz_convert("UTC").tz_localize(None)
     formatted_timestamp = timestamp.strftime("%Y-%m-%d %H:%M:%S")
 
     site_no_live = PVSiteWithInverter(

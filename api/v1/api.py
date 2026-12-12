@@ -176,7 +176,9 @@ def forecast(forecast_request: ForecastRequest) -> ForecastResponse:
 
     live_generation = forecast_request.live_generation
 
-    timestamp = pd.Timestamp(ts).tz_localize(None)
+    timestamp = pd.Timestamp(ts)
+    if timestamp.tzinfo is not None:
+        timestamp = timestamp.tz_convert("UTC").tz_localize(None)
     formatted_timestamp = timestamp.strftime("%Y-%m-%d %H:%M:%S")
 
     # convert live generation to dataframe
