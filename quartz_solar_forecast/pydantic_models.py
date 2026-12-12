@@ -56,10 +56,10 @@ class PVSite(BaseModel):
 
 
 class PVSiteWithInverter(PVSite):
-    inverter_type: str = Field(
+    inverter_type: str | None = Field(
         default=None,
         description="The type of inverter used",
-        json_schema_extra=["enphase", "solis", "givenergy", "solarman", None],
+        json_schema_extra={"enum": ["enphase", "solis", "givenergy", "solarman", "victron", None]},
     )
 
     def get_inverter(self):
