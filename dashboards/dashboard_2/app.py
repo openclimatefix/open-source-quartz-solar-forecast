@@ -8,7 +8,7 @@ import streamlit as st
 from dotenv import load_dotenv
 from PIL import Image
 
-from quartz_solar_forecast.pydantic_models import PVSite
+from quartz_solar_forecast.pydantic_models import PVSiteWithInverter
 
 # Load environment variables
 load_dotenv()
@@ -121,7 +121,7 @@ if st.sidebar.button("Run Forecast"):
         else:
             st.success("Using existing Enphase authorization.")
 
-    site = PVSite(
+    site = PVSiteWithInverter(
         latitude=latitude,
         longitude=longitude,
         capacity_kwp=capacity_kwp,
@@ -129,7 +129,7 @@ if st.sidebar.button("Run Forecast"):
     )
 
     data = {
-        "site": site.dict(),
+        "site": site.model_dump(),
         "timestamp": datetime.now(UTC).isoformat(),
     }
 
