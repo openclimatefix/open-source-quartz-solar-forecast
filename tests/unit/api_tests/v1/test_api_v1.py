@@ -207,3 +207,31 @@ def test_api_timestamp_is_converted_to_utc(client, timestamp, expected):
     assert seen["ts"] == pd.Timestamp(expected)
     assert seen["ts"].tzinfo is None
     assert pd.Timestamp(response.json()["timestamp"]) == pd.Timestamp(expected)
+
+
+def test_api_live_generation_mixed_offsets_are_converted_to_utc(client):
+    site = {"latitude": 51.5, "longitude": -0.1, "capacity_kwp": 4}
+    live_generation = [
+        {"timestamp": "2025-10-26T01:45:00+02:00", "generation": 1.0},
+        {"timestamp": "2025-10-26T02:00:00+01:00", "generation": 2.0},
+    ]
+    seen = {}
+
+    def fake_run_forecast(site, ts=None, live_generation=None, **kwargs):
+        seen["live_generation"] = live_generation
+        return pd.DataFrame({"power_kw": [0.0]}, index=pd.date_range(ts, periods=1))
+
+    with mock.patch.object(api_module, "run_forecast", fake_run_forecast):
+        response = client.post(
+            "/forecast/",
+            json={
+                "site": site,
+                "timestamp": "2025-10-26T02:15:00+01:00",
+                "live_generation": live_generation,
+            },
+        )
+
+    assert response.status_code == 200
+    timestamps = seen["live_generation"]["timestamp"]
+    assert list(timestamps) == [pd.Timestamp("2025-10-25 23:45"), pd.Timestamp("2025-10-26 01:00")]
+    assert timestamps.dt.tz is None

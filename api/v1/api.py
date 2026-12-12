@@ -184,11 +184,10 @@ def forecast(forecast_request: ForecastRequest) -> ForecastResponse:
     # convert live generation to dataframe
     if live_generation is not None and len(live_generation) > 0:
         live_generation_df = pd.DataFrame([g.model_dump() for g in live_generation])
-        live_generation_df["timestamp"] = pd.to_datetime(live_generation_df["timestamp"])
-        # if timezone, set to UTC and drop it
-        if live_generation_df["timestamp"].dt.tz is not None:
-            live_generation_df["timestamp"] = live_generation_df["timestamp"].dt.tz_convert("UTC")
-            live_generation_df["timestamp"] = live_generation_df["timestamp"].dt.tz_localize(None)
+        # convert to UTC (naive timestamps are UTC, mixed offsets are allowed) and drop the zone
+        live_generation_df["timestamp"] = pd.to_datetime(
+            live_generation_df["timestamp"], utc=True
+        ).dt.tz_localize(None)
 
         # make sure timestamps are ordered from earliest to latest
         live_generation_df = live_generation_df.sort_values(by="timestamp")
