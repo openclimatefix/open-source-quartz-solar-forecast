@@ -1,8 +1,11 @@
 import os
+from unittest import mock
 
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from api.v0 import api as api_module
 from api.v0.api import app
 
 expected_prediction_key = "power_kw"
@@ -146,6 +149,35 @@ def test_api_wrong_body(client, body_wrong):
 
     assert response.status_code == 422
     assert response_body == expected_response_on_wrong_types
+
+
+@pytest.mark.parametrize("inverter_type", [None, "enphase"])
+def test_api_forecast_keeps_tilt_and_orientation(client, inverter_type):
+    site = {
+        "latitude": 51.75,
+        "longitude": -1.25,
+        "capacity_kwp": 3,
+        "tilt": 10,
+        "orientation": 90,
+    }
+    if inverter_type:
+        site["inverter_type"] = inverter_type
+    seen = []
+
+    def fake_run_forecast(site, ts=None, **kwargs):
+        seen.append((site.tilt, site.orientation, site.inverter_type))
+        return pd.DataFrame({"power_kw": [0.0]}, index=pd.date_range(ts, periods=1))
+
+    with mock.patch.object(api_module, "run_forecast", fake_run_forecast):
+        response = client.post(
+            "/forecast/", json={"site": site, "timestamp": "2025-06-01 12:00:00"}
+        )
+
+    assert response.status_code == 200
+    assert seen
+    assert all(tilt == 10 and orientation == 90 for tilt, orientation, _ in seen)
+    assert seen[0][2] is None
+    assert [s[2] for s in seen[1:]] == ([] if inverter_type is None else [inverter_type])
 
 
 def test_getenphse_authorization_url(client, monkeypatch):
