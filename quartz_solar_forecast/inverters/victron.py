@@ -13,6 +13,11 @@ except ImportError:
     print("Tried to import ocf_vrmapi but couldnt, Victron Inverter functions won't work")
 
 
+# ocf_vrmapi requests the statistics with interval="15mins"
+INTERVAL_HOURS = 0.25
+PV_FLOWS = ("Pc", "Pb", "Pg")
+
+
 class VictronSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
@@ -47,10 +52,23 @@ class VictronInverter(AbstractInverter):
 
         stats = self.__get_kwh_stats(first_site_id)
 
-        kwh = stats["records"]["kwh"]
+        records = stats["records"]
 
-        df = pd.DataFrame(kwh)
+        # "kwh" is the sum of all energy flows per interval (PV, battery and grid), so
+        # the PV generation is the sum of the flows that start at PV: to consumers (Pc),
+        # to battery (Pb) and to grid (Pg). Flows without records are zero.
+        timestamps = pd.DataFrame(records["kwh"], columns=["timestamp", "kwh"])["timestamp"]
+        pv_kwh = pd.Series(0.0, index=timestamps)
+        for flow in PV_FLOWS:
+            if flow in records:
+                values = pd.DataFrame(records[flow], columns=["timestamp", "kwh"])
+                pv_kwh = pv_kwh.add(values.set_index("timestamp")["kwh"], fill_value=0.0)
+        pv_kwh = pv_kwh.reindex(timestamps)
 
-        df[0] = pd.to_datetime(df[0], unit="ms")
-        df.columns = ["timestamp", "power_kw"]
+        df = pd.DataFrame(
+            {
+                "timestamp": pd.to_datetime(timestamps, unit="ms"),
+                "power_kw": pv_kwh.to_numpy() / INTERVAL_HOURS,
+            }
+        )
         return df
