@@ -5,7 +5,7 @@ import pandas as pd
 import typer
 
 from quartz_solar_forecast.forecast import run_forecast
-from quartz_solar_forecast.pydantic_models import PVSite
+from quartz_solar_forecast.pydantic_models import PVSite, PVSiteWithInverter
 
 # Set plotly backend to be plotly, you might have to install plotly
 pd.options.plotting.backend = "plotly"
@@ -17,7 +17,7 @@ def main(save_outputs: bool = False):
     ts = pd.to_datetime(timestamp_str)
 
     # make input data with live enphase, solis, givenergy, or solarman data
-    site_live = PVSite(
+    site_live = PVSiteWithInverter(
         latitude=51.75, longitude=-1.25, capacity_kwp=1.25, inverter_type="enphase"
     )  # inverter_type="enphase", "solis", "givenergy", "solarman" or "victron"
 
