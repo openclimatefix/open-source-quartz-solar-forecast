@@ -30,7 +30,7 @@ This API provides solar power forecast data based on the given site information 
   - `capacity_kwp` (float, required): The capacity of the site in kilowatts peak (kWp). Must be a positive value.
   - `tilt` (float, optional, default=35): The tilt angle of the solar panels in degrees. Must be between 0 and 90.
   - `orientation` (float, optional, default=180): The orientation angle of the solar panels in degrees, measured from north. Must be between 0 and 360.
-  - `inverter_type` (string, optional): The type of inverter used. Accepted values: `"enphase"`, `"solis"`, `"givenergy"`, `"solarman"`, or `None`.
+  - `inverter_type` (string, optional): The type of inverter used. Accepted values: `"enphase"`, `"solis"`, `"givenergy"`, `"solarman"`, `"victron"`, or `None`.
 
 #### Response:
 
