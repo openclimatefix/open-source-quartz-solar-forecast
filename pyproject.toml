@@ -27,7 +27,7 @@ dependencies = [
     "pydantic_settings",
     "httpx",
     "huggingface_hub==0.17.3",
-    "apitally[fastapi]>=0.22.3"
+    "apitally[fastapi]>=1.0.0"
 ]
 
 [project.urls]

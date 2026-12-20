@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from importlib.metadata import version
 
 import pandas as pd
-from apitally.fastapi import ApitallyMiddleware
+from apitally.fastapi import init as apitally_init
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -44,11 +44,11 @@ For more information, please contact: quartz.support@openclimatefix.org
 ```bash
 curl -X POST "https://open.quartz.solar/forecast/" -H "Content-Type: application/json" -d '{
 "site": {
-    "latitude": "37.7749",
-    "longitude": "-122.4194",
-    "capacity_kwp": "5.0",
-    "tilt": "30",
-    "orientation": "180",
+    "latitude": 37.7749,
+    "longitude": -122.4194,
+    "capacity_kwp": 5.0,
+    "tilt": 30,
+    "orientation": 180
   },
   "timestamp": "2023-08-14T10:00:00Z",
   "live_generation": [
@@ -72,10 +72,16 @@ Please use UTC timestamps throughout
 {
   "timestamp": "2023-08-14 10:00:00",
   "predictions": {
-    "power_kw": [values],
+    "power_kw": {
+      "2023-08-14T10:00:00": 3.1,
+      "2023-08-14T10:15:00": 3.3
+    }
   }
 }
 ```
+
+`power_kw` maps each forecast timestamp (UTC) to the expected generation in kW.
+
 ## Want to learn more
 
 We've presented Quartz Solar Forecast at two open source conferences:
@@ -99,14 +105,13 @@ app = FastAPI(description=description, version=__version__, title="Open Quartz S
 client_id = os.getenv("APITALLY_CLIENT_ID")
 
 if client_id:
-    app.add_middleware(
-        ApitallyMiddleware,
-        client_id=client_id,
-        environment=os.getenv("APITALLY_ENVIRONMENT", "open_quartz_local"),
-        enable_request_logging=True,
-        log_request_headers=True,
-        log_request_body=True,
-        log_response_body=True,
+    apitally_init(
+        app,
+        write_token=client_id,
+        env=os.getenv("APITALLY_ENVIRONMENT", "open_quartz_local"),
+        capture_request_headers=True,
+        capture_request_body=True,
+        capture_response_body=True,
         capture_logs=True,
     )
 # CORS middleware setup
