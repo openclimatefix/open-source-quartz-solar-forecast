@@ -197,10 +197,11 @@ def make_pv_data(
 
     :param site: the PV site
     :param ts: the timestamp of the site
-    :param live_generation: a dataframe containing live generation data for the site
+    :param live_generation: a dataframe containing live generation data for the site. For a
+        PVSiteWithInverter it is fetched from the inverter if None
     :return: The combined PV dataset in xarray form
     """
-    if isinstance(site, PVSiteWithInverter):
+    if isinstance(site, PVSiteWithInverter) and live_generation is None:
         live_generation_kw = site.get_inverter().get_data(ts)
     else:
         live_generation_kw = live_generation
