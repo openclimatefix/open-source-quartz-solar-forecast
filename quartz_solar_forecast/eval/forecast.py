@@ -71,8 +71,8 @@ def run_forecast(pv_df: pd.DataFrame, nwp_df: pd.DataFrame, nwp_source="ICON") -
         print("Running model")
         pred_df = forecast_v1(nwp_source, nwp_xr, pv_xr, ts, model=model)
 
-        # only select hourly predictions
-        pred_df = pred_df.resample("1H").mean()
+        # hourly predictions, labelled at ts + horizon_hour like the ground truth
+        pred_df = pred_df.resample("1h", origin=ts).mean()
         pred_df["horizon_hour"] = range(0, len(pred_df))
         pred_df["pv_id"] = pv_id
 
