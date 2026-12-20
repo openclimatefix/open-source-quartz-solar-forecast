@@ -37,9 +37,7 @@ def forecast_for_site(
 ) -> pd.DataFrame:
     site = PVSite(latitude=latitude, longitude=longitude, capacity_kwp=capacity_kwp)
     predictions_df = run_forecast(site=site, model=model, ts=init_time)
-    predictions_df.reset_index(inplace=True)
-    predictions_df.rename(columns={"index": "datetime"}, inplace=True)
-    return predictions_df
+    return predictions_df.rename_axis("datetime").reset_index()
 
 
 def write_out_forecasts(
