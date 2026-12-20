@@ -33,6 +33,9 @@ VERB = "POST"
 INVERTER_LIST = RESOURCE_PREFIX + "inverterList"
 INVERTER_DAY = RESOURCE_PREFIX + "inverterDay"
 
+# Time grid on which the readings of several inverters are summed
+SOLIS_TIME_STEP = "5min"
+
 
 class SolisSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
@@ -334,14 +337,36 @@ class SolisData:
         """
         Process the Solis data and convert it to a DataFrame with timestamp and power_kw columns.
 
+        The result has one row per timestamp. Its power_kw is the summed power of all
+        inverters. If the input has an inverter_sn column, the readings of each inverter are
+        averaged within 5 minute bins (timestamps are floored to the bin start) before they
+        are summed. Bins without a reading from every inverter that reported in the period
+        are dropped, because their sum would understate the site power.
+
         :param live_generation_kw: DataFrame with original Solis data
         :return: DataFrame with processed data
         """
+        columns = ["timestamp", "power_kw"]
+        if "inverter_sn" in live_generation_kw.columns:
+            columns.append("inverter_sn")
+
         # Create a copy of the DataFrame to avoid SettingWithCopyWarning
-        processed_df = live_generation_kw[["timestamp", "power_kw"]].copy()
+        processed_df = live_generation_kw[columns].copy()
 
         # Ensure the timestamp is in the correct format
         processed_df.loc[:, "timestamp"] = pd.to_datetime(processed_df["timestamp"])
+
+        if "inverter_sn" in processed_df.columns:
+            processed_df["timestamp"] = processed_df["timestamp"].dt.floor(SOLIS_TIME_STEP)
+            per_inverter = (
+                processed_df.groupby(["timestamp", "inverter_sn"])["power_kw"]
+                .mean()
+                .unstack("inverter_sn")
+                .dropna()
+            )
+            processed_df = per_inverter.sum(axis=1).rename("power_kw").reset_index()
+        else:
+            processed_df = processed_df.groupby("timestamp", as_index=False)["power_kw"].sum()
 
         # Sort by timestamp
         processed_df = processed_df.sort_values("timestamp")
@@ -353,7 +378,9 @@ class SolisData:
 
     async def get_solis_data(self) -> pd.DataFrame:
         """
-        Get live PV generation data from Solis API for the last 7 days
+        Get live PV generation data from Solis API for the last 7 days.
+        The power of all inverters of the account is summed per timestamp,
+        see process_solis_data.
         :return: DataFrame with timestamp and power_kw columns
         """
         async with ClientSession() as websession:
@@ -410,7 +437,6 @@ class SolisData:
                         print(
                             f"Error fetching data for inverter {inverter_sn} on {current_date}: {e}"
                         )
-                        print(f"Received data: {inverter_day_data}")
 
                     # Avoid rate limiting
                     await asyncio.sleep(0.5)  # 2 times/sec limit
