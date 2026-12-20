@@ -1,4 +1,5 @@
 import pandas as pd
+import pytest
 
 from quartz_solar_forecast.inverters.victron import VictronInverter
 
@@ -10,6 +11,23 @@ def test_get_data():
     df = inverter.get_data(ts)
     assert df.shape == (543, 2)
     assert list(df.columns) == ["timestamp", "power_kw"]
+
+
+def test_get_data_returns_pv_power():
+    """power_kw is PV generation (Pc + Pb + Pg), not the sum of all energy flows."""
+    inverter = VictronInverter(lambda: site_data, get_kwh_data)
+
+    df = inverter.get_data(pd.Timestamp.now())
+
+    # intervals are 15 minutes, so kW is 4 times kWh
+    totals = kwh_data["totals"]
+    pv_total_kwh = totals["Pc"] + totals["Pb"] + totals["Pg"]
+    assert df["power_kw"].sum() / 4 == pytest.approx(pv_total_kwh)
+    assert df["power_kw"].max() == pytest.approx(2.8, abs=0.05)
+    assert (df["power_kw"] >= 0).all()
+    night = df["timestamp"].dt.hour < 4
+    assert night.any()
+    assert (df.loc[night, "power_kw"] == 0).all()
 
 
 site_data = {
