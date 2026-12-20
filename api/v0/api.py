@@ -40,9 +40,7 @@ def forecast(forecast_request: ForecastRequest):
     timestamp = pd.Timestamp(ts).tz_localize(None)
     formatted_timestamp = timestamp.strftime("%Y-%m-%d %H:%M:%S")
 
-    site_no_live = PVSiteWithInverter(
-        latitude=site.latitude, longitude=site.longitude, capacity_kwp=site.capacity_kwp
-    )
+    site_no_live = site.model_copy(update={"inverter_type": None})
     predictions_no_live = run_forecast(site=site_no_live, ts=timestamp)
 
     if not site.inverter_type:
