@@ -60,7 +60,7 @@ Open-Source-Quartz-Solar-Forecast/
 1. Ensure you have a Linux Machine like Ubuntu or Kali installed
 2. Navigate inside the `Open-Source-Quartz-Solar-Forecast` and create a `virtual environment` by entering `python -m venv venv`
 3. Activate the `virtual environment` by entering `source venv/bin/activate`
-4. Install the requirements by entering `pip install -r requirements.txt` and `pip install -e .`
+4. Install the requirements by entering `pip install -e .`
 5. Install `plotly` by entering `pip install plotly`
 6. Create a `.env` file in the root directory, i.e. `Open-Source-Quartz-Solar-Forecast`
 7. Add your Solar Inverter's user credentials along with environment variables in the `.env` file, refer to the `.env.example` file for Enphase & Solis credential examples
