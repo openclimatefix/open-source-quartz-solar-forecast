@@ -19,7 +19,7 @@ https://github.com/user-attachments/assets/a7b1d3ac-b2c0-4c0d-bf23-45ebbbda9b88
 ## Development Environment Setup
 
 1. Clone the repository and install all the dependencies in a virtual environment on a Linux System(or WSL):
-   `pip install -e .` and `pip install -r requirements.txt`
+   `pip install -e .` and `pip install streamlit plotly`
 
 2. Set up environment variables for your inverter (if applicable):
 
